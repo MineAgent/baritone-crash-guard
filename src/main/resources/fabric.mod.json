@@ -15,10 +15,10 @@
 		]
 	},
 	"depends": {
-		"fabricloader": ">=0.20.1",
-		"minecraft": "~26.3",
+		"fabricloader": ">=0.19.5",
+		"minecraft": ">=26.2 <26.4",
 		"java": ">=25",
-		"baritone": ">=1.20.0"
+		"baritone": ">=1.19.0"
 	},
 	"contact": {
 		"homepage": "https://github.com/MineAgent/baritone-crash-guard",

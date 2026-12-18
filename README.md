@@ -1,4 +1,4 @@
-# MGBaritoneCrashGuard — 抑制 Baritone 造成的退出崩溃（Fabric / Minecraft 26.3）
+# MGBaritoneCrashGuard — 抑制 Baritone 造成的退出崩溃（Fabric / Minecraft 26.2 / 26.3）
 
 Baritone 的 worker 线程是**非 daemon** 的。正常退出时渲染线程返回后，这些线程还活着，
 JVM 因此无法结束；15 秒后原版的 post-main 看门狗会写一份
@@ -57,9 +57,9 @@ Baritone 1.20.0 的共享池是 `baritone.a` 的 `private static final ThreadPoo
 
 | 组件 | 是否必需 | 说明 |
 | --- | --- | --- |
-| [Baritone](https://github.com/cabaletta/baritone) | **必需** | 实测 **1.20.0**（`baritone-api-fabric-1.20.0.jar`）；`depends: baritone >=1.20.0` |
-| Fabric Loader | **必需** | 0.20.1+ |
-| Minecraft | **必需** | 26.3（`~26.3`） |
+| [Baritone](https://github.com/cabaletta/baritone) | **必需** | **1.19.0+**，装与游戏版本匹配的构建：26.2 用 1.19.0，26.3 用 1.20.0；`depends: baritone >=1.19.0` |
+| Fabric Loader | **必需** | 0.19.5+ |
+| Minecraft | **必需** | 26.2 / 26.3（`>=26.2 <26.4`） |
 | Java | **必需** | 25+ |
 | Fabric API / MGHttpdProvider | 不需要 | 本模组没有 mixin、没有 HTTP endpoint、没有 Fabric API 调用 |
 
@@ -68,8 +68,8 @@ Baritone **不打包**进本模组：`build.gradle` 里是 `compileOnly`，运�
 
 ## 安装
 
-1. 把 `baritone-api-fabric-1.20.0.jar` 和 `mgbaritonecrashguard-1.0.0.jar` 一起放进
-   `.minecraft/mods/`（26.3 实例的 mods 目录）。
+1. 把与游戏版本匹配的 `baritone-api-fabric-<版本>.jar` 和 `mgbaritonecrashguard-1.0.1.jar` 一起放进
+   对应实例的 `.minecraft/mods/`。
 2. 启动后日志里会有：
 
    ```
@@ -129,19 +129,22 @@ MGHttpdProvider **1.1.1** 曾经在退出时无条件 `System.exit(0)`，那会�
   的内部对象图；
 * 如果 Baritone 的某个任务不响应中断，本模组最多等 3 秒后如实记录「有几个池没结束」，
   看门狗仍可能开火；
-* 只支持 26.3（Baritone 1.20.0）。26.2 实例用的是 Baritone 1.19.0，需要另出一个构建。
+* 扫描按 Baritone 运行时的内部对象图工作，不依赖某个具体类名；支持范围为 Minecraft 26.2 / 26.3
+  及其对应的 Baritone 1.19.0 / 1.20.0，其他 Baritone 版本不保证。
 
 ## 构建
 
-需要 JDK 25（Minecraft 26.3 要求）。26.1 起官方代码不再混淆，Loom 不需要 mappings 配置。
+需要 JDK 25（Minecraft 26.2 / 26.3 要求）。26.1 起官方代码不再混淆，Loom 不需要 mappings 配置。
+构建以 26.3 为编译目标，生成的同一个 jar 同时支持两代。
 
 ```bash
 ./gradlew build
-# -> build/libs/mgbaritonecrashguard-1.0.0.jar
+# -> build/libs/mgbaritonecrashguard-1.0.1.jar
 ```
 
-`build.gradle` 的 `downloadBaritone` 会把钉死版本的 Baritone API jar 下载到 `build/deps/`
-（gitignored）并校验 SHA-256，只用于编译，不会打进产物。
+`build.gradle` 的 `downloadBaritone` 会把钉死版本的 Baritone 1.19.0 API jar 下载到 `build/deps/`
+（gitignored）并校验 SHA-256，只用于编译，不会打进产物。1.19.0 是两代 Baritone 共有的 API 基线，
+运行时可以安装 26.2 用的 1.19.0 或 26.3 用的 1.20.0。
 
 ## 验证
 
@@ -176,6 +179,11 @@ curl -X POST --data-binary 'mouse left'          http://127.0.0.1:3420/ctl
 验收：进程退出码 `0`、`crash-reports/` 不新增文件、日志里出现上面那两行、没有
 `Client shutdown from post-main`。
 
+以上详细记录来自 Minecraft 26.3 + Baritone 1.20.0。恢复双版本支持后，在与其余模组同装的隔离集成测试中，
+Minecraft 26.2 + Baritone 1.19.0 与 26.3 + Baritone 1.20.0 都在退出时记录了
+`stopped 1 Baritone executor(s)`，进程退出码为 0，`crash-reports/` 不新增文件，也没有
+`Client shutdown from post-main`。
+
 ## 目录
 
 ```
@@ -192,9 +200,11 @@ tools/stub/com/example/foreign/ForeignPool.java  仅测试用的“别人的线�
 
 ## 版本
 
+* **1.0.1** — 同一个 jar 支持 Minecraft 26.2 / 26.3（Baritone 1.19.0+，Fabric Loader 0.19.5+）；
+  编译基线改用两代共有的 Baritone 1.19.0 API，两版均完成退出集成测试。
 * **1.0.0** — 第一版：退出时 `shutdownNow()` Baritone 的执行器（静态共享池 + 可达的
   `ExecutorService`），不再产生 `Client shutdown from post-main` 崩溃报告，退出码 `0`。
-  无 mixin、不改 Baritone 行为、不调用 `System.exit`。
+  无 mixin、不改 Baritone 行为、不调用 `System.exit`。仅支持 Minecraft 26.3。
 
 ## 许可证
 
